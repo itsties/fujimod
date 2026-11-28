@@ -88,6 +88,7 @@
   "layouts": {
     "profiles": {
       "x100t-111": {
+        "browser_configuration_id": "x100t-111-browser-camera",
         "sdio_inputs": {
           "firmware_bytes": 136640,
           "mac_address": [
