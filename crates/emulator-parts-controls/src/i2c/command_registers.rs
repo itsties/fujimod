@@ -47,6 +47,41 @@ impl CommandRegisters {
             })
     }
 
+    /// The declared read frame byte at `register`: a frame starting at
+    /// register R holds R, R+1, ... in order.
+    fn frame_byte(&self, register: u8) -> Option<(usize, usize)> {
+        self.read_frames
+            .iter()
+            .enumerate()
+            .find_map(|(row, (start, bytes))| {
+                let offset = usize::from(register.checked_sub(*start)?);
+                (offset < bytes.len()).then_some((row, offset))
+            })
+    }
+
+    /// The byte a read of `register` returns from its declared frame.
+    pub fn frame_value(&self, register: u8) -> Result<u8> {
+        let (row, offset) = self.frame_byte(register).ok_or_else(|| {
+            fujimod_emulator_devices::Unsupported(
+                "Command-register target declares no read frame byte at this register".into(),
+            )
+        })?;
+        Ok(self.read_frames[row].1[offset])
+    }
+
+    /// Replace the byte a read of `register` returns: the attached part's
+    /// measured state (a proximity count, a status flag), supplied by the host
+    /// like any other wire input. Only declared frame bytes accept input.
+    pub fn frame_input(&mut self, register: u8, value: u8) -> Result<()> {
+        let (row, offset) = self.frame_byte(register).ok_or_else(|| {
+            fujimod_emulator_devices::Unsupported(
+                "Command-register target declares no read frame byte at this register".into(),
+            )
+        })?;
+        self.read_frames[row].1[offset] = value;
+        Ok(())
+    }
+
     /// Frame of the register selected by the last pointer write.
     pub fn read_pointer(&self) -> Result<Vec<u8>> {
         match self.pointer {
@@ -215,6 +250,19 @@ mod tests {
         assert!(part.read_pointer().is_err());
         part.complete_write(&[0x20]).unwrap();
         assert_eq!(part.read_pointer().unwrap(), vec![0, 0, 0, 0x80]);
+    }
+
+    #[test]
+    fn a_host_frame_input_replaces_one_declared_read_byte() {
+        let mut part = part();
+        part.frame_input(0x21, 0x2c).unwrap();
+        assert_eq!(part.frame_value(0x21).unwrap(), 0x2c);
+        assert_eq!(part.read(&[0x20]).unwrap(), vec![0, 0x2c, 0, 0x80]);
+        // Bytes outside every declared frame take no input.
+        assert!(part.frame_input(0x24, 1).is_err());
+        assert!(part.frame_input(0x1f, 1).is_err());
+        assert!(part.frame_value(0x24).is_err());
+        assert_eq!(part.read(&[0x20]).unwrap(), vec![0, 0x2c, 0, 0x80]);
     }
 
     #[test]

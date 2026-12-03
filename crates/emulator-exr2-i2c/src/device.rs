@@ -289,6 +289,16 @@ impl GravityInput for I2cController {
     }
 }
 impl I2cController {
+    /// Whether any part takes a host status input: a register/status target or
+    /// a command-register target with declared read frames.
+    fn has_status_inputs(&self) -> bool {
+        let parts = &self.engine.parts;
+        !parts.status.is_empty()
+            || parts
+                .command_registers
+                .iter()
+                .any(|part| !part.read_frames.is_empty())
+    }
     /// The declared register/status target at 7-bit `address` (the route).
     fn status_target(
         &mut self,
@@ -304,22 +314,51 @@ impl I2cController {
 }
 /// Route: the target's 7-bit address; register: the status frame byte. The
 /// frame is the attached part's declared external input (its measured state).
+/// A command-register target answers the same input on its declared read
+/// frames: register is the register a read returns the byte for.
 impl SerialStatus for I2cController {
     fn status_value(&self, route: usize, register: u8) -> Result<u16, String> {
-        self.engine
-            .parts
+        let parts = &self.engine.parts;
+        if let Some(target) = parts
             .status
             .iter()
-            .find(|target| usize::from(target.address) == route)
-            .ok_or("bus has no register/status target at this address")?
-            .status_value(register)
+            .find(|t| usize::from(t.address) == route)
+        {
+            return target
+                .status_value(register)
+                .map(u16::from)
+                .map_err(|e| e.0);
+        }
+        parts
+            .command_registers
+            .iter()
+            .find(|part| usize::from(part.address) == route)
+            .ok_or("bus has no register/status or command-register target at this address")?
+            .frame_value(register)
             .map(u16::from)
             .map_err(|error| error.0)
     }
     fn status_input(&mut self, route: usize, register: u8, value: u16) -> Result<(), String> {
         let value = u8::try_from(value).map_err(|_| "serial status register holds 8 bits")?;
-        self.status_target(route)?
-            .status_input(register, value)
+        if self
+            .engine
+            .parts
+            .status
+            .iter()
+            .any(|t| usize::from(t.address) == route)
+        {
+            return self
+                .status_target(route)?
+                .status_input(register, value)
+                .map_err(|error| error.0);
+        }
+        self.engine
+            .parts
+            .command_registers
+            .iter_mut()
+            .find(|part| usize::from(part.address) == route)
+            .ok_or("bus has no register/status or command-register target at this address")?
+            .frame_input(register, value)
             .map_err(|error| error.0)
     }
 }
@@ -331,10 +370,10 @@ impl Device for I2cController {
         self.has_gravity_sensor().then_some(self)
     }
     fn serial_status(&self) -> Option<&(dyn SerialStatus + 'static)> {
-        (!self.engine.parts.status.is_empty()).then_some(self)
+        self.has_status_inputs().then_some(self)
     }
     fn serial_status_mut(&mut self) -> Option<&mut (dyn SerialStatus + 'static)> {
-        (!self.engine.parts.status.is_empty()).then_some(self)
+        self.has_status_inputs().then_some(self)
     }
     fn touch_panel(
         &self,
