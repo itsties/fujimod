@@ -93,6 +93,10 @@ pub struct CameraDescription {
     /// options validated by the Wi-Fi model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub access_point: Option<serde_json::Map<String, serde_json::Value>>,
+    /// A virtual phone that joins the access point the camera serves, using
+    /// the options validated by the Wi-Fi model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<serde_json::Map<String, serde_json::Value>>,
     /// Scheduler engine: `unicorn` or `hypervisor`. Omitted, the run's engine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<String>,

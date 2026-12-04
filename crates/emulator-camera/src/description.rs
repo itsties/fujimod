@@ -123,6 +123,7 @@ pub fn request(camera: &CameraDescription, base: &Path) -> Result<Request, Strin
             .transpose()?
             .flatten(),
         access_point: camera.access_point.clone(),
+        phone: camera.phone.clone(),
         kept: Default::default(),
     })
 }

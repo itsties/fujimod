@@ -1047,6 +1047,8 @@ pub struct Request {
     pub scene: Option<std::path::PathBuf>,
     /// A virtual access point attached to the run's MT5931 endpoint.
     pub access_point: Option<Value>,
+    /// A virtual phone that joins the access point the camera serves.
+    pub phone: Option<Value>,
 }
 
 /// Open any configuration `open` supports from a host's files.
@@ -1065,8 +1067,8 @@ pub fn open_request(
     if request.scene.is_some() && path == StartupPath::Application {
         return Err("an application-profile start takes no scene document yet".into());
     }
-    if request.access_point.is_some() && path != StartupPath::Exr2 {
-        return Err("virtual MT5931 access points require an EXR II run".into());
+    if (request.access_point.is_some() || request.phone.is_some()) && path != StartupPath::Exr2 {
+        return Err("virtual MT5931 access points and phones require an EXR II run".into());
     }
     // EXR II cards are formatted after the board opens; other starts build
     // their loader card from the files.
@@ -1108,7 +1110,7 @@ pub fn open_request(
                     camera: request.camera,
                     access_point: request.access_point,
                     capability_reply: None,
-                    phone: None,
+                    phone: request.phone,
                     sd_card_transfer_ticks: request.sd_card_transfer_ticks,
                     card_layout: request.card_layout.clone(),
                     card_initialization_fault: request.card_initialization_fault.clone(),

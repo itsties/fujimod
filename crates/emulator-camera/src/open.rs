@@ -279,6 +279,8 @@ pub struct Request {
     pub picture_focus: Option<fujimod_emulator_session::SceneFocus>,
     /// A virtual access point attached to the run's MT5931 endpoint.
     pub access_point: Option<serde_json::Map<String, serde_json::Value>>,
+    /// A virtual phone that joins the access point the camera serves.
+    pub phone: Option<serde_json::Map<String, serde_json::Value>>,
     /// Internal flash and SD card kept from an earlier open, for a power-on.
     pub kept: KeptMedia,
 }
@@ -310,6 +312,7 @@ impl Request {
             picture_ev: None,
             picture_focus: None,
             access_point: None,
+            phone: None,
             kept: KeptMedia::default(),
         }
     }
@@ -622,9 +625,9 @@ pub fn plan(library: &Library, request: &Request) -> Result<Plan, OpenError> {
             "the {processor} camera clock is not modeled yet"
         )));
     }
-    if request.access_point.is_some() && path != StartupPath::Exr2 {
+    if (request.access_point.is_some() || request.phone.is_some()) && path != StartupPath::Exr2 {
         return Err(refuse(format!(
-            "a virtual MT5931 access point is unavailable for {processor}"
+            "a virtual MT5931 access point or phone is unavailable for {processor}"
         )));
     }
     if request.scene.is_some() && path == StartupPath::Application {
@@ -967,6 +970,7 @@ pub(crate) fn construct(
             clock_seconds_2000: request.clock_seconds_2000,
             scene: request.scene.clone(),
             access_point: request.access_point.clone().map(serde_json::Value::Object),
+            phone: request.phone.clone().map(serde_json::Value::Object),
         },
     )
     .map_err(refuse)?;

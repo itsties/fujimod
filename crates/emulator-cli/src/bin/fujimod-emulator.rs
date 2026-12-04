@@ -891,7 +891,11 @@ fn run_exr2(mut boot_options: Boot) -> Result<Outcome, String> {
             .clone()
             .map(serde_json::Value::Object),
         capability_reply: None,
-        phone: None,
+        phone: boot_options
+            .camera
+            .phone
+            .clone()
+            .map(serde_json::Value::Object),
         sd_card_transfer_ticks: first.transfer_ticks,
         card_layout: first.layout.clone(),
         card_initialization_fault: first.initialization_fault.clone(),
@@ -1384,6 +1388,11 @@ fn run_window(mut options: Boot) -> Result<Outcome, String> {
         access_point: options
             .camera
             .access_point
+            .clone()
+            .map(serde_json::Value::Object),
+        phone: options
+            .camera
+            .phone
             .clone()
             .map(serde_json::Value::Object),
     };
